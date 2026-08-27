@@ -1,0 +1,27 @@
+func get(o, k, f) { if type(o) == "dict" && has_key(o, k) { return o[k] }; return f }
+func redact(v, s) { if type(v) == "string" && type(s) == "string" && s != "" { return replace(v, s, "[REDACTED]") }; return v }
+func endpoint(region) { return "https://bedrock-runtime." + region + ".amazonaws.com" }
+func valid_region(region) { if type(region) != "string" || trim(region) == "" { return "AWS region is required." }; if contains(region, "/") || contains(region, " ") { return "AWS region is invalid." }; return "" }
+func create_client_impl(config) {
+	if type(config) != "dict" { config := {} }; region := get(config, "region", env("AWS_REGION")); if type(region) != "string" { region := "" }
+	auth := get(config, "authorization", ""); date := get(config, "x_amz_date", ""); if type(auth) != "string" { auth := "" }; if type(date) != "string" { date := "" }
+	return {"region": region, "base_url": get(config, "base_url", endpoint(region)), "model_id": get(config, "model_id", ""), "authorization": auth, "x_amz_date": date, "timeout": get(config, "timeout", 60.0), "transport": get(config, "transport", null), "validation_error": valid_region(region)}
+}
+func transport_for(c) { if type(get(c, "transport", null)) == "function" { return c["transport"] }; return http_request }
+func request(c, path, payload) {
+	if c["validation_error"] != "" { return {"ok": false, "message": c["validation_error"]} }
+	headers := {"Content-Type": "application/json"}; if c["authorization"] != "" { headers["Authorization"] := c["authorization"] }; if c["x_amz_date"] != "" { headers["X-Amz-Date"] := c["x_amz_date"] }
+	o := {"method": "POST", "timeout": c["timeout"], "_headers": headers, "_body": to_json(payload)}; result := transport_for(c)(c["base_url"] + path, o)
+	match result {
+		case Err(e): { return {"ok": false, "message": redact(to_string(e), c["authorization"])} }
+		case Ok(r): {
+			status := get(r, "_status", 0); raw := get(r, "_body", ""); data := null
+			try { data = parse_json(raw) } except e { data = {"raw": raw} }
+			if status < 200 || status > 299 { return {"ok": false, "status_code": status, "message": redact(to_string(get(data, "message", "Bedrock request failed")), c["authorization"]), "data": data} }
+			return {"ok": true, "status_code": status, "data": data}
+		}
+	}
+}
+export create_client := create_client_impl
+export converse := func(c, options) { payload := options; if type(payload) != "dict" { payload := {} }; if has_key(payload, "model_id") == 0 { payload["modelId"] := c["model_id"] }; return request(c, "/model/" + get(payload, "modelId", c["model_id"]) + "/converse", payload) }
+export invoke_model := func(c, options) { return request(c, "/model/" + c["model_id"] + "/invoke", options) }

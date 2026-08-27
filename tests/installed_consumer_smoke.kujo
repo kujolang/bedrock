@@ -1,0 +1,2 @@
+test_setup { from bedrock import create_client }
+test "installed root export resolves" { c := create_client({"region": "us-east-1"}); assert_equal(c["region"], "us-east-1") }

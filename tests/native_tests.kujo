@@ -1,0 +1,7 @@
+test_setup { from src.bedrock import create_client, converse, invoke_model }
+test "regional Converse request preserves model and signed headers" {
+	c := create_client({"region": "us-east-1", "model_id": "amazon.nova-lite-v1:0", "authorization": "AWS4-HMAC-SHA256 fixture", "x_amz_date": "20260827T000000Z", "transport": func(url, options) { assert_equal(url, "https://bedrock-runtime.us-east-1.amazonaws.com/model/amazon.nova-lite-v1:0/converse"); assert_equal(options["_headers"]["X-Amz-Date"], "20260827T000000Z"); return Ok({"_status": 200, "_body": "{\"output\":{\"message\":{\"content\":[{\"text\":\"hello\"}]}}}"}) }})
+	assert_true(converse(c, {"messages": []})["ok"])
+}
+test "InvokeModel is a separate native operation" { c := create_client({"region": "us-west-2", "model_id": "fixture", "transport": func(url, options) { assert_equal(contains(url, "/invoke"), 1); return Ok({"_status": 200, "_body": "{}"}) }}); assert_true(invoke_model(c, {"prompt": "hello"})["ok"]) }
+test "invalid region is rejected" { c := create_client({"region": "bad region"}); assert_true(c["validation_error"] != "") }

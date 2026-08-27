@@ -1,0 +1,32 @@
+[package]
+name = "bedrock"
+version = "0.1.0"
+description = "Native AWS Bedrock Converse and InvokeModel client for Kujo."
+license = "MIT"
+authors = ["Kujolang <contact@kujolang.ai>"]
+repository = "https://github.com/kujolang/bedrock"
+keywords = ["kujo", "aws", "bedrock", "converse"]
+categories = ["ai", "developer-tools"]
+readme = "README.md"
+[package.status]
+stage = "experimental"
+stability = "early"
+public_api = true
+[kujo]
+minimum_version = "1.0.2"
+entry = "bedrock.kujo"
+sources = ["src", "."]
+includes = ["README.md", "CHANGELOG.md", "docs", "examples", "tests", "AGENTS.md"]
+excludes = [".git", "kennel_packages", "dist", "build", "node_modules", ".loop-engineering"]
+[build]
+command = ""
+output = "dist"
+artifacts = []
+[dependencies]
+[dev-dependencies]
+[scripts]
+test = "kujo test-run tests/native_tests.kujo"
+verify-offline = "bash scripts/release_quality_gate.sh"
+[package.exports]
+bedrock = "src/bedrock.kujo"
+client = "src/bedrock.kujo"

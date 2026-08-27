@@ -1,0 +1,4 @@
+from bedrock import create_client, converse
+client := create_client({"region": "us-east-1"})
+result := converse(client, {"model_id": "amazon.nova-lite-v1:0", "messages": [{"role": "user", "content": [{"text": "Say hello."}]}]})
+print(result["data"])
