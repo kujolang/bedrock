@@ -55,7 +55,7 @@ credential store is implemented.
 ## Tests / Distribution
 
 Three deterministic native tests pass offline. Clean-room Kennel install,
-lockfile reinstall, installed root smoke, and immutable v0.1.0 release are
+lockfile reinstall, installed root smoke, and immutable v0.1.1 release are
 recorded after shipping.
 
 ## Live Validation

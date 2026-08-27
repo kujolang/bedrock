@@ -1,6 +1,6 @@
 [package]
 name = "bedrock"
-version = "0.1.0"
+version = "0.1.1"
 description = "Native AWS Bedrock Converse and InvokeModel client for Kujo."
 license = "MIT"
 authors = ["Kujolang <contact@kujolang.ai>"]
