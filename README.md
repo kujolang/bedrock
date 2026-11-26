@@ -5,7 +5,7 @@
 [![built with Kujo](https://img.shields.io/badge/built%20with-Kujo-black)](https://github.com/kujolang/kujo)
 
 Native AWS Bedrock runtime client for Kujo. Preserve region, model ID, and
-Converse/InvokeModel request semantics without implementing a second AWS SDK.
+Converse and InvokeModel request semantics. Native redirect protection requires Kujo 1.2.0 or newer.
 
 ## Install
 
@@ -22,6 +22,8 @@ from bedrock import create_client, converse
 client := create_client({
     "region": "us-east-1",
     "authorization": env("AWS_BEDROCK_AUTHORIZATION"),
+    "x_amz_date": env("AWS_BEDROCK_X_AMZ_DATE"),
+    "x_amz_security_token": env("AWS_SESSION_TOKEN"),
 })
 
 result := converse(client, {
@@ -29,15 +31,19 @@ result := converse(client, {
     "messages": [{"role": "user", "content": [{"text": "Say hello."}]}],
 })
 
-print(result["data"])
+if result["ok"] {
+    print(result["data"])
+} else {
+    eprint(result["message"])
+    exit(1)
+}
 ```
 
 ## Native Provider API
 
 Bedrock multiplexes model providers behind regional runtime endpoints. The
 client keeps `model_id`, `region`, Converse content blocks, guardrails, and
-native responses visible. AWS SigV4 signing is caller-supplied in this early
-package; long-lived credentials are never stored or logged.
+native responses visible. The caller supplies SigV4 authorization for the exact operation, model path, and serialized body.
 
 ```kujo
 from bedrock import create_client, converse, invoke_model
@@ -47,6 +53,7 @@ client := create_client({
     "model_id": "anthropic.claude-3-5-sonnet-20241022-v2:0",
     "authorization": env("AWS_BEDROCK_AUTHORIZATION"),
     "x_amz_date": env("AWS_BEDROCK_X_AMZ_DATE"),
+    "x_amz_security_token": env("AWS_SESSION_TOKEN"),
 })
 
 conversation := converse(client, {
@@ -63,9 +70,15 @@ before normalized chat integration is safe.
 
 ## Authentication and security
 
-Use a short-lived, externally signed `Authorization` value and `x-amz-date`.
-The client validates `https://bedrock-runtime.<region>.amazonaws.com`, rejects
-embedded credentials/HTTP, and redacts auth values from errors.
+Supply the externally signed `Authorization` value and `X-Amz-Date`. For
+temporary AWS credentials, pass the matching session token as
+`x_amz_security_token`. Requests stay on the configured region's HTTPS Bedrock
+runtime or FIPS runtime endpoint and keep redirects disabled. Error messages and
+structured details redact the configured authorization and session token.
+
+Converse puts the model ID or ARN in the request route and preserves native
+content and guardrail blocks in the body. InvokeModel accepts the native body
+directly or under a single `body` key.
 
 ## Testing and docs
 

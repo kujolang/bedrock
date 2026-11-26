@@ -1,4 +1,14 @@
 from bedrock import create_client, converse
-client := create_client({"region": "us-east-1"})
+client := create_client({
+    "region": "us-east-1",
+    "authorization": env("AWS_BEDROCK_AUTHORIZATION"),
+    "x_amz_date": env("AWS_BEDROCK_X_AMZ_DATE"),
+    "x_amz_security_token": env("AWS_SESSION_TOKEN"),
+})
 result := converse(client, {"model_id": "amazon.nova-lite-v1:0", "messages": [{"role": "user", "content": [{"text": "Say hello."}]}]})
-print(result["data"])
+if result["ok"] {
+    print(result["data"])
+} else {
+    eprint(result["message"])
+    exit(1)
+}
