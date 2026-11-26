@@ -5,3 +5,54 @@ test "regional Converse request preserves model and signed headers" {
 }
 test "InvokeModel is a separate native operation" { c := create_client({"region": "us-west-2", "model_id": "fixture", "transport": func(url, options) { assert_equal(contains(url, "/invoke"), 1); return Ok({"_status": 200, "_body": "{}"}) }}); assert_true(invoke_model(c, {"prompt": "hello"})["ok"]) }
 test "invalid region is rejected" { c := create_client({"region": "bad region"}); assert_true(c["validation_error"] != "") }
+
+test "Converse puts a supplied ARN only in the model path and keeps AWS guards" {
+    arn := "arn:aws:bedrock:us-east-1:111122223333:inference-profile/fixture.profile-v1:0"
+    client := create_client({"region":"us-east-1","model_id":"default","authorization":"signed-fixture","x_amz_date":"20261126T000000Z","x_amz_security_token":"session-fixture","transport":func(url, options) {
+        assert_equal(url, "https://bedrock-runtime.us-east-1.amazonaws.com/model/arn:aws:bedrock:us-east-1:111122223333:inference-profile%2Ffixture.profile-v1:0/converse")
+        assert_equal(options["redirects"],"none")
+        assert_equal(options["_headers"]["X-Amz-Security-Token"],"session-fixture")
+        body := parse_json(options["_body"])
+        assert_equal(has_key(body,"model_id"),0)
+        assert_equal(has_key(body,"modelId"),0)
+        assert_equal(body["guardrailConfig"]["guardrailIdentifier"],"fixture-guardrail")
+        return Ok({"_status":200,"_body":"{}"})
+    }})
+    payload := {"model_id":arn,"messages":[],"guardrailConfig":{"guardrailIdentifier":"fixture-guardrail"}}
+    assert_true(converse(client,payload)["ok"])
+    assert_equal(payload["model_id"],arn)
+}
+
+test "signed native routing stays on the configured AWS region" {
+    unexpected := func(url, options) { throw("transport should not be used") }
+    client := create_client({"region":"us-east-1","base_url":"https://bedrock-runtime.us-west-2.amazonaws.com","model_id":"fixture","transport":unexpected})
+    assert_equal(converse(client,{})["ok"],false)
+    unsigned := create_client({"region":"us-east-1","model_id":"fixture"})
+    assert_equal(converse(unsigned,{})["message"],"Bedrock requires externally signed authorization and X-Amz-Date.")
+}
+
+test "InvokeModel accepts the documented body envelope and keeps model content" {
+    client := create_client({"region":"us-east-1","base_url":"https://bedrock-runtime-fips.us-east-1.amazonaws.com/","model_id":"fixture","transport":func(url, options) {
+        assert_equal(url,"https://bedrock-runtime-fips.us-east-1.amazonaws.com/model/fixture/invoke")
+        assert_equal(parse_json(options["_body"])["prompt"],"hello")
+        return Ok({"_status":200,"_body":"native media text"})
+    }})
+    raw := invoke_model(client,{"body":{"prompt":"hello"}})
+    assert_true(raw["ok"])
+    assert_equal(raw["data"]["raw"],"native media text")
+}
+
+test "error data and message redact signed authorization and session values" {
+    client := create_client({"region":"us-east-1","model_id":"fixture","authorization":"signed-fixture","x_amz_security_token":"session-fixture","transport":func(url, options) {
+        return Ok({"_status":403,"_body":"{\"message\":\"session-fixture\",\"detail\":{\"credential\":\"signed-fixture\",\"number\":17}}"})
+    }})
+    failure := converse(client,{})
+    assert_equal(failure["message"],"[REDACTED]")
+    assert_equal(failure["data"]["detail"]["credential"],"[REDACTED]")
+    assert_equal(failure["data"]["detail"]["number"],17)
+}
+
+test "successful Converse data must be a JSON object" {
+    client := create_client({"region":"us-east-1","model_id":"fixture","transport":func(url, options) { return Ok({"_status":200,"_body":"not JSON"}) }})
+    assert_equal(converse(client,{})["ok"],false)
+}
