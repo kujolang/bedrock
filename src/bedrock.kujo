@@ -95,7 +95,7 @@ func request(client, model, operation, payload) {
         case Err(error): { return {"ok":false,"message":redact(to_string(error),secrets)} }
         case Ok(response): {
             status := get(response,"_status",0)
-            if type(status) != "int" { return {"ok":false,"message":"Bedrock returned an invalid HTTP status."} }
+            if type(status) != "int" || status < 100 || status > 599 { return {"ok":false,"message":"Bedrock returned an invalid HTTP status."} }
             raw := get(response,"_body","")
             data := null
             parsed := false

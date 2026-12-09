@@ -56,3 +56,15 @@ test "successful Converse data must be a JSON object" {
     client := create_client({"region":"us-east-1","model_id":"fixture","transport":func(url, options) { return Ok({"_status":200,"_body":"not JSON"}) }})
     assert_equal(converse(client,{})["ok"],false)
 }
+
+test "native operations reject out-of-range and noninteger transport HTTP statuses" {
+    for status in [null, 42, 600, "200", 200.5] {
+        c := create_client({"region":"us-east-1","model_id":"fixture", "transport": func(url, options) {
+            return Ok({"_status":status,"_body":"{}"})
+        }})
+        for result in [converse(c,{}), invoke_model(c,{})] {
+            assert_false(result["ok"])
+            assert_equal(result["message"], "Bedrock returned an invalid HTTP status.")
+        }
+    }
+}
