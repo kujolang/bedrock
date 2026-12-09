@@ -91,6 +91,7 @@ func request(client, model, operation, payload) {
     options := {"method":"POST","timeout":get(client,"timeout",60.0),"redirects":"none","_headers":headers,"_body":to_json(payload)}
     secrets := [auth,token]
     result := transport(base+path,options)
+    if type(result) != "result" { return {"ok":false,"message":"Bedrock transport must return a Result."} }
     match result {
         case Err(error): { return {"ok":false,"message":redact(to_string(error),secrets)} }
         case Ok(response): {

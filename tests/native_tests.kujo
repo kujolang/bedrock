@@ -68,3 +68,13 @@ test "native operations reject out-of-range and noninteger transport HTTP status
         }
     }
 }
+
+test "native operations report a transport contract failure for a non-Result reply" {
+    client := create_client({"region":"us-east-1","model_id":"fixture", "transport": func(url, options) {
+        return {"_status":200,"_body":"{}"}
+    }})
+    for result in [converse(client,{}), invoke_model(client,{})] {
+        assert_false(result["ok"])
+        assert_equal(result["message"], "Bedrock transport must return a Result.")
+    }
+}
