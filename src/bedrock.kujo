@@ -1,3 +1,5 @@
+RESPONSE_LIMIT := 8388608
+
 func get(value, key, fallback) {
     if type(value) == "dict" && has_key(value, key) { return value[key] }
     return fallback
@@ -82,13 +84,17 @@ func request(client, model, operation, payload) {
         if auth == "" || date == "" { return {"ok":false,"message":"Bedrock requires externally signed authorization and X-Amz-Date."} }
         transport = http_request
     }
+    timeout := get(client,"timeout",60.0)
+    if (type(timeout) != "int" && type(timeout) != "float") || timeout <= 0 || timeout - timeout != 0 {
+        return {"ok":false,"message":"Bedrock timeout must be a positive finite number."}
+    }
     headers := {"Content-Type":"application/json"}
     if auth != "" { headers["Authorization"] := auth }
     if date != "" { headers["X-Amz-Date"] := date }
     if token != "" { headers["X-Amz-Security-Token"] := token }
 
     path := "/model/"+replace(model,"/","%2F")+"/"+operation
-    options := {"method":"POST","timeout":get(client,"timeout",60.0),"redirects":"none","_headers":headers,"_body":to_json(payload)}
+    options := {"method":"POST","timeout":timeout,"redirects":"none","max_response_bytes":RESPONSE_LIMIT,"_headers":headers,"_body":to_json(payload)}
     secrets := [auth,token]
     result := transport(base+path,options)
     if type(result) != "result" { return {"ok":false,"message":"Bedrock transport must return a Result."} }
@@ -98,6 +104,9 @@ func request(client, model, operation, payload) {
             status := get(response,"_status",0)
             if type(status) != "int" || status < 100 || status > 599 { return {"ok":false,"message":"Bedrock returned an invalid HTTP status."} }
             raw := get(response,"_body","")
+            if type(raw) != "string" || byte_length(raw) > RESPONSE_LIMIT {
+                return {"ok":false,"status_code":status,"message":"Bedrock returned an invalid or oversized response body."}
+            }
             data := null
             parsed := false
             try { data = parse_json(raw); parsed = true } except error { data = {"raw":raw} }

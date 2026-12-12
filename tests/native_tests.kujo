@@ -78,3 +78,19 @@ test "native operations report a transport contract failure for a non-Result rep
         assert_equal(result["message"], "Bedrock transport must return a Result.")
     }
 }
+
+test "native transport enforces finite timeouts and response bounds" {
+    unused := func(url, options) { return Err("unexpected transport call") }
+    for timeout in [0, -1, "5", null] {
+        client := create_client({"region":"us-east-1","model_id":"fixture","timeout":timeout,"transport":unused})
+        assert_equal(invoke_model(client,{})["message"],"Bedrock timeout must be a positive finite number.")
+    }
+    client := create_client({"region":"us-east-1","model_id":"fixture","timeout":7,"transport":func(url, options) {
+        assert_equal(options["timeout"],7)
+        assert_equal(options["max_response_bytes"],8388608)
+        return Ok({"_status":200,"_body":{}})
+    }})
+    reply := invoke_model(client,{})
+    assert_false(reply["ok"])
+    assert_equal(reply["message"],"Bedrock returned an invalid or oversized response body.")
+}
