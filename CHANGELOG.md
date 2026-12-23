@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-22
+
+- Constrain signed requests to regional model routes and bound native responses.
+- Verified offline with Kujo 1.11.0 and Kennel 1.2.1.
 
 - Reject malformed or out-of-range HTTP statuses from injected native transports.
 
